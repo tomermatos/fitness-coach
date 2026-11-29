@@ -14,6 +14,25 @@ let restTimer = null;    // טיימר מנוחה
 let holdTimer = null;    // טיימר החזקה (לתרגילי זמן)
 
 const persist = () => save(state);
+
+// ---------- ניווט אחורה ----------
+// באפליקציה שמותקנת במסך הבית אין כפתור "אחורה" של הדפדפן, אז לכל מסך משני יש כפתור חזרה.
+// שומרים רשימה של המסכים שביקרנו בהם, כדי ש"חזרה" לא תוציא מהאפליקציה.
+const navStack = [location.hash || '#home'];
+function trackNav() {
+  const h = location.hash || '#home';
+  if (navStack.length > 1 && navStack[navStack.length - 2] === h) navStack.pop();
+  else if (navStack[navStack.length - 1] !== h) navStack.push(h);
+}
+const PARENT = { ex: '#home', w: '#week', climb: '#home', finish: '#active', active: '#home' };
+function goBack() {
+  if (navStack.length > 1) { history.back(); return; }
+  const route = (location.hash.slice(1) || 'home').split('/')[0];
+  const parent = PARENT[route] || '#home';
+  navStack.splice(0, navStack.length, parent);
+  location.replace(parent);
+}
+const backBtn = (label = 'חזרה', act = 'back') => `<button class="back" data-act="${act}"><span class="arr">→</span> ${label}</button>`;
 const go = hash => { location.hash = hash; };
 
 // ---------- קול ורטט בסוף טיימר ----------
@@ -123,12 +142,12 @@ function viewHome() {
 // ---------- פרטי תרגיל ----------
 function viewExercise(id) {
   const e = ex(Number(id));
-  if (!e) return '<p>תרגיל לא נמצא</p>';
+  if (!e) return `<header class="top">${backBtn()}<h1>תרגיל לא נמצא</h1></header>`;
   const hist = E.exerciseHistory(state, e.id);
   const alt = e.altId ? `<a href="#ex/${e.altId}">${esc(ex(e.altId).he)}</a>` : esc(e.altText);
   const chain = e.chain ? `<p><b>שרשרת:</b> ${CHAINS[e.chain].name}, שלב ${e.chainStep} מתוך ${CHAINS[e.chain].steps.length}</p>` : '';
   const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(e.en + ' exercise form')}`;
-  return `<header class="top"><button class="back" data-act="back">→</button><h1>${esc(e.he)}</h1></header>
+  return `<header class="top">${backBtn()}<h1>${esc(e.he)}</h1></header>
     <div class="card">
       <p class="en">${esc(e.en)}</p>
       <p class="cue">💡 ${esc(e.cue)}</p>
@@ -188,7 +207,7 @@ function viewActive() {
   if (e.measure === 'time') inputs.push(stepper('sec', 'שניות', a.sec, 5));
   if (e.measure === 'distance') { inputs.push(stepper('km', 'ק״מ', a.km, 0.1)); inputs.push(stepper('min', 'דקות', '', 1)); }
   const pct = Math.round(100 * (i + s / t.sets) / w.items.length);
-  return `<header class="top"><button class="back" data-act="home">✕</button><h1>${esc(w.title)}</h1></header>
+  return `<header class="top">${backBtn('יציאה', 'home')}<h1>${esc(w.title)}</h1></header>
     <div class="progress"><span style="width:${pct}%"></span></div>
     <div class="card active">
       <div class="kicker">תרגיל ${i + 1} מתוך ${w.items.length} · סט ${s + 1} מתוך ${t.sets}</div>
@@ -283,7 +302,7 @@ function viewFinish() {
   if (!w) { go('#home'); return ''; }
   const mins = Math.max(1, Math.round((Date.now() - new Date(w.startedAt)) / 60000));
   const exDone = new Set(w.sets.map(s => s.exId)).size;
-  return `<header class="top"><h1>סיימת! 🎉</h1></header>
+  return `<header class="top">${backBtn('לאימון', 'resume')}<h1>סיימת! 🎉</h1></header>
     <div class="card hero">
       <p>${exDone} תרגילים · ${w.sets.length} סטים · ${mins} דקות</p>
       <h3>איך היה האימון?</h3>
@@ -389,8 +408,8 @@ function viewMonth(arg) {
 
 function viewWorkout(id) {
   const w = state.workouts.find(x => x.id === id);
-  if (!w) return '<p>לא נמצא</p>';
-  const back = `<header class="top"><button class="back" data-act="back">→</button><h1>${esc(w.title)}</h1></header>`;
+  if (!w) return `<header class="top">${backBtn()}<h1>לא נמצא</h1></header><p class="muted">האימון הזה כבר לא קיים.</p>`;
+  const back = `<header class="top">${backBtn()}<h1>${esc(w.title)}</h1></header>`;
   if (w.location === 'climb') {
     return back + `<div class="card"><p>${fmtDate(w.date)} · ${w.climbType === 'lead' ? 'הובלה' : 'בולדר'} · ${w.durationMin} דק׳ · ${EFFORT[w.rating]}</p>${w.notes ? `<p>${esc(w.notes)}</p>` : ''}
       <button class="btn ghost danger" data-act="delw" data-id="${w.id}">מחק רישום</button></div>`;
@@ -417,7 +436,7 @@ function viewWorkout(id) {
 // ---------- רישום טיפוס ----------
 function viewClimb() {
   const planned = state.workouts.find(w => w.date === today() && w.status === 'planned');
-  return `<header class="top"><button class="back" data-act="back">→</button><h1>🧗 אימון טיפוס</h1></header>
+  return `<header class="top">${backBtn()}<h1>🧗 אימון טיפוס</h1></header>
     <div class="card" id="climbform">
       <label class="field">תאריך<input type="date" name="date" value="${today()}" max="${today()}"></label>
       <div class="field">סוג<div class="effort">
@@ -477,7 +496,7 @@ function viewProfile() {
       <label class="btn ghost">⬆️ שחזור מגיבוי<input type="file" accept=".json,application/json" id="importfile" hidden></label>
       <button class="btn ghost danger" data-act="reset">מחיקת כל הנתונים</button>
     </div>
-    <p class="muted small center">מאמן כושר · גרסה 1.2</p>`;
+    <p class="muted small center">מאמן כושר · גרסה 1.3</p>`;
 }
 function sparkline(bw) {
   if (bw.length < 2) return '';
@@ -623,7 +642,7 @@ app.addEventListener('click', async e => {
   const act = t.dataset.act;
   const w = t.dataset.id && state.workouts.find(x => x.id === t.dataset.id);
   switch (act) {
-    case 'back': history.length > 1 ? history.back() : go('#home'); break;
+    case 'back': goBack(); break;
     case 'home': stopRest(); go('#home'); break;
     case 'start': if (state.active) { go('#active'); break; } startWorkout(w); break;
     case 'surprise': {
@@ -651,8 +670,8 @@ app.addEventListener('click', async e => {
       break;
     }
     case 'regen': if (confirm('ליצור מחדש את כל האימונים שעוד לא בוצעו השבוע?')) { E.regenerateWeek(state); persist(); flash.push('נוצרו אימונים חדשים 🔄'); render(); } break;
-    case 'skipw': w.status = 'skipped'; persist(); history.back(); break;
-    case 'delw': if (confirm('למחוק?')) { state.workouts = state.workouts.filter(x => x !== w); persist(); history.back(); } break;
+    case 'skipw': w.status = 'skipped'; persist(); goBack(); break;
+    case 'delw': if (confirm('למחוק?')) { state.workouts = state.workouts.filter(x => x !== w); persist(); goBack(); } break;
     case 'saveclimb': saveClimb(); break;
     case 'saveprofile': saveProfile(); break;
     case 'addbw': {
@@ -686,7 +705,24 @@ app.addEventListener('change', e => {
   }
 });
 
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { trackNav(); render(); });
+
+// החלקה מקצה המסך פנימה = חזרה (כמו באפליקציות של אייפון)
+let swipe = null;
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  const edge = 30;
+  swipe = (t.clientX > innerWidth - edge || t.clientX < edge) ? { x: t.clientX, y: t.clientY, fromRight: t.clientX > innerWidth / 2 } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - swipe.x, dy = Math.abs(t.clientY - swipe.y);
+  const s = swipe; swipe = null;
+  if (dy > 60 || Math.abs(dx) < 80 || (s.fromRight ? dx > 0 : dx < 0)) return;
+  const btn = app.querySelector('header .back') || app.querySelector('[data-act=obback]');
+  if (btn) btn.click();
+}, { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { daily(); if (!location.hash.startsWith('#active')) render(); } });
 
 daily();
