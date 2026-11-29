@@ -93,3 +93,22 @@ nav[hidden] { display: none; }
 nav a { flex: 1; text-align: center; color: var(--muted); padding: 8px 0; font-size: 13px; }
 nav a span { display: block; font-size: 22px; }
 nav a.on { color: var(--accent); }
+
+/* יומן חודשי */
+.mnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mnav .btn { width: 48px; margin: 0; padding: 8px; }
+.mnav h2 { margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; }
+.dh { text-align: center; color: var(--muted); font-size: 13px; padding-bottom: 4px; }
+.cell { aspect-ratio: 1 / 1.15; background: var(--bg); border: 1px solid transparent; border-radius: 10px; color: var(--text);
+  font: inherit; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; min-width: 0; }
+.cell .dn { font-size: 14px; }
+.cell.hasdone { background: #064e3b; }
+.cell.today .dn { color: var(--accent); font-weight: 800; }
+.cell.sel { border-color: var(--accent); }
+.mks { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; }
+.mk { font-size: 13px; line-height: 1; display: inline-grid; place-items: center; }
+.mk.skip { color: var(--bad); font-weight: 800; }
+.mk.plan { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--accent); margin-top: 2px; }
+.legend { display: flex; gap: 14px; justify-content: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.legend > span { display: inline-flex; align-items: center; gap: 4px; }

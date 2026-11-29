@@ -334,6 +334,59 @@ function viewWeek() {
     <p class="muted small">אימון שפספסת עובר אוטומטית ליום הפנוי הבא באותו שבוע.</p>`;
 }
 
+// ---------- יומן חודשי ----------
+const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const ymOf = (y, m) => `${y}-${String(m).padStart(2, '0')}`; // m = 1..12
+function monthWorkouts(ym) {
+  const by = {};
+  for (const w of state.workouts) if (w.date.startsWith(ym)) (by[w.date] ||= []).push(w);
+  return by;
+}
+function dayMarks(list) {
+  return list.map(w => w.status === 'done' ? `<span class="mk done">${locIcon(w.location)}</span>`
+    : w.status === 'skipped' ? '<span class="mk skip">✕</span>'
+    : '<span class="mk plan"></span>').join('');
+}
+function dayDetails(d) {
+  const list = (monthWorkouts(d.slice(0, 7))[d] || []);
+  const rows = list.map(w => `<a class="wk" href="#w/${w.id}">${locIcon(w.location)} ${esc(w.title)} ${statusBadge(w.status)}${w.durationMin && w.status === 'done' ? ` <small class="muted">${w.durationMin} דק׳</small>` : ''}</a>`).join('');
+  return `<h3>${fmtDate(d)}</h3>${rows || `<p class="muted">${d < today() ? 'לא היה אימון ביום הזה' : 'אין אימון מתוכנן'}</p>`}`;
+}
+function viewMonth(arg) {
+  const t = today();
+  const ym = /^\d{4}-\d{2}$/.test(arg || '') ? arg : t.slice(0, 7);
+  const [y, m] = ym.split('-').map(Number);
+  const daysIn = new Date(y, m, 0).getDate();
+  const lead = dow(`${ym}-01`);
+  const prev = m === 1 ? ymOf(y - 1, 12) : ymOf(y, m - 1);
+  const next = m === 12 ? ymOf(y + 1, 1) : ymOf(y, m + 1);
+  const by = monthWorkouts(ym);
+  const all = Object.values(by).flat();
+  const done = all.filter(w => w.status === 'done');
+  const skipped = all.filter(w => w.status === 'skipped').length;
+  const count = loc => done.filter(w => w.location === loc).length;
+  const sel = t.startsWith(ym) ? t : `${ym}-01`;
+  let cells = DAY_SHORT.map(d => `<div class="dh">${d}</div>`).join('') + '<div></div>'.repeat(lead);
+  for (let i = 1; i <= daysIn; i++) {
+    const d = `${ym}-${String(i).padStart(2, '0')}`;
+    const list = by[d] || [];
+    const cls = ['cell', d === t ? 'today' : '', d === sel ? 'sel' : '', list.some(w => w.status === 'done') ? 'hasdone' : ''].join(' ');
+    cells += `<button class="${cls}" data-day="${d}"><span class="dn">${i}</span><span class="mks">${dayMarks(list)}</span></button>`;
+  }
+  return `<header class="top"><h1>היומן שלי</h1></header>
+    <div class="card month">
+      <div class="mnav"><a href="#month/${prev}" class="btn ghost">→</a><h2>${MONTHS[m - 1]} ${y}</h2><a href="#month/${next}" class="btn ghost">←</a></div>
+      <div class="grid">${cells}</div>
+      <div class="legend"><span><span class="mk done">🏋️</span> בוצע</span><span><span class="mk skip">✕</span> דולג</span><span><span class="mk plan"></span> מתוכנן</span></div>
+    </div>
+    <div class="card" id="daydetail">${dayDetails(sel)}</div>
+    <div class="card counter">
+      <div><div class="big">${done.length}</div><small>בוצעו</small></div>
+      <div><div class="big">${skipped}</div><small>דולגו</small></div>
+      <div class="small">🏋️ ${count('gym')} · 🏠 ${count('home')} · 🧗 ${count('climb')}</div>
+    </div>`;
+}
+
 function viewWorkout(id) {
   const w = state.workouts.find(x => x.id === id);
   if (!w) return '<p>לא נמצא</p>';
@@ -424,7 +477,7 @@ function viewProfile() {
       <label class="btn ghost">⬆️ שחזור מגיבוי<input type="file" accept=".json,application/json" id="importfile" hidden></label>
       <button class="btn ghost danger" data-act="reset">מחיקת כל הנתונים</button>
     </div>
-    <p class="muted small center">מאמן כושר · גרסה 1.0</p>`;
+    <p class="muted small center">מאמן כושר · גרסה 1.1</p>`;
 }
 function sparkline(bw) {
   if (bw.length < 2) return '';
@@ -523,7 +576,7 @@ function render() {
   const [route, arg] = hash.split('/');
   if (!state.profile) { nav.hidden = true; app.innerHTML = viewOnboarding(); return; }
   nav.hidden = route === 'active' || route === 'finish';
-  const views = { home: viewHome, ex: () => viewExercise(arg), active: viewActive, finish: viewFinish, week: viewWeek, w: () => viewWorkout(arg), climb: viewClimb, profile: viewProfile };
+  const views = { home: viewHome, ex: () => viewExercise(arg), active: viewActive, finish: viewFinish, week: viewWeek, month: () => viewMonth(arg), w: () => viewWorkout(arg), climb: viewClimb, profile: viewProfile };
   // אם יש אימון פעיל, תמיד מאפשרים לחזור אליו
   const html = (views[route] || viewHome)();
   if (html) app.innerHTML = html;
@@ -553,6 +606,12 @@ app.addEventListener('click', async e => {
   if (!t) return;
   // צ'יפים: בחירה יחידה או מרובה
   if (t.dataset.pick) { t.parentElement.querySelectorAll(`[data-pick=${t.dataset.pick}]`).forEach(b => b.classList.toggle('on', b === t)); return; }
+  if (t.dataset.day) {
+    app.querySelectorAll('.cell.sel').forEach(c => c.classList.remove('sel'));
+    t.classList.add('sel');
+    document.getElementById('daydetail').innerHTML = dayDetails(t.dataset.day);
+    return;
+  }
   if (t.dataset.toggle) { t.classList.toggle('on'); return; }
   if (t.dataset.effort) { t.parentElement.querySelectorAll('[data-effort]').forEach(b => b.classList.toggle('on', b === t)); return; }
   if (t.dataset.step) {
