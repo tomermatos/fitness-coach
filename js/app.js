@@ -477,7 +477,7 @@ function viewProfile() {
       <label class="btn ghost">⬆️ שחזור מגיבוי<input type="file" accept=".json,application/json" id="importfile" hidden></label>
       <button class="btn ghost danger" data-act="reset">מחיקת כל הנתונים</button>
     </div>
-    <p class="muted small center">מאמן כושר · גרסה 1.1</p>`;
+    <p class="muted small center">מאמן כושר · גרסה 1.2</p>`;
 }
 function sparkline(bw) {
   if (bw.length < 2) return '';
@@ -692,4 +692,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { da
 daily();
 render();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+// עדכונים: בודקים אם יש גרסה חדשה בכל פתיחה ובכל חזרה לאפליקציה,
+// וכשהגרסה החדשה מוכנה טוענים מחדש (אבל לא באמצע אימון).
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (location.hash.startsWith('#active') || location.hash.startsWith('#finish')) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
