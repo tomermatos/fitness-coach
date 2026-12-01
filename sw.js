@@ -1,6 +1,6 @@
 // Service Worker: שומר את קבצי האפליקציה בטלפון כדי שתעבוד גם בלי אינטרנט.
 // כשמעדכנים את האפליקציה, מעלים את מספר הגרסה כאן.
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.4.0';
 const CACHE = 'fitcoach-' + VERSION;
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/style.css',

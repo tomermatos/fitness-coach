@@ -454,6 +454,24 @@ export function moveWorkout(state, w, target) {
     Object.assign(w, { location: fresh.location, focus: fresh.focus, title: fresh.title, items: fresh.items, surpriseUsed: false });
   }
 }
+// דילוג על אימון: הוא לא נמחק אלא עובר ליום הפנוי הבא באותו שבוע (כמו אימון שהוחמץ),
+// כדי שעדיין תהיה הזדמנות להגיע ל-3 אימונים בשבוע. אם אין יום פנוי, הוא מסומן "דולג".
+// אימון נוסף (שלא היה בתוכנית) פשוט מסומן "דולג".
+export function skipWorkout(state, w, date = today()) {
+  if (!w.extra) {
+    const ws = weekStartOf(date);
+    for (let d = addDays(date, 1); d <= addDays(ws, 6); d = addDays(d, 1)) {
+      if (busy(state, d)) continue;
+      const from = w.date;
+      moveWorkout(state, w, d);
+      w.rescheduledFrom = from;
+      return { movedTo: d };
+    }
+  }
+  w.status = 'skipped';
+  return { movedTo: null };
+}
+
 export function freeDaysThisWeek(state, date = today()) {
   const ws = weekStartOf(date);
   const out = [];
