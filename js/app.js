@@ -115,7 +115,8 @@ function viewHome() {
   let main = '';
   if (active) {
     main = `<div class="card hero"><h2>אימון בתהליך</h2><p>${esc(active.title)}</p>
-      <a class="btn primary big" href="#active">▶ המשך אימון</a></div>`;
+      <a class="btn primary big" href="#active">▶ המשך אימון</a>
+      <button class="btn ghost" data-act="cancelw">✕ בטל את האימון וחזור לתוכנית</button></div>`;
   } else if (planned) {
     E.refreshWorkout(state, planned); persist();
     const mins = E.estimateMinutes(state, planned);
@@ -126,6 +127,7 @@ function viewHome() {
       <div class="list">${planned.items.map((it, i) => itemRow(planned, it, i)).join('')}</div>
       <button class="btn primary big" data-act="start" data-id="${planned.id}">▶ התחל אימון</button>
       ${planned.surpriseUsed ? '' : `<button class="btn gift" data-act="surprise" data-id="${planned.id}">🎁 הפתיעו אותי</button>`}
+      <button class="btn ghost" data-act="skipw" data-id="${planned.id}">⏭ דלג על האימון היום</button>
     </div>`;
   } else if (done) {
     main = `<div class="card hero"><h2>כל הכבוד! 💪</h2><p>האימון של היום הושלם.</p>
@@ -207,7 +209,7 @@ function viewActive() {
   if (e.measure === 'time') inputs.push(stepper('sec', 'שניות', a.sec, 5));
   if (e.measure === 'distance') { inputs.push(stepper('km', 'ק״מ', a.km, 0.1)); inputs.push(stepper('min', 'דקות', '', 1)); }
   const pct = Math.round(100 * (i + s / t.sets) / w.items.length);
-  return `<header class="top">${backBtn('יציאה', 'home')}<h1>${esc(w.title)}</h1></header>
+  return `<header class="top">${backBtn('למסך הבית', 'exit')}<h1>${esc(w.title)}</h1></header>
     <div class="progress"><span style="width:${pct}%"></span></div>
     <div class="card active">
       <div class="kicker">תרגיל ${i + 1} מתוך ${w.items.length} · סט ${s + 1} מתוך ${t.sets}</div>
@@ -295,6 +297,30 @@ function startHold(sec) {
   tick(); holdTimer = setInterval(tick, 1000);
 }
 function stopHold() { if (holdTimer) clearInterval(holdTimer); holdTimer = null; }
+
+// ביטול אימון שהתחיל: הוא חוזר להיות "מתוכנן" כאילו לא התחלנו, וסטים שנרשמו בו נמחקים
+function cancelWorkout() {
+  const w = currentActive();
+  if (w) { w.status = 'planned'; w.sets = []; delete w.targets; delete w.startedAt; }
+  state.active = null;
+  stopRest();
+  persist();
+}
+// יציאה מהאימון למסך הבית. אם עוד לא נרשם אף סט, האימון מבוטל (חוזר לתוכנית).
+// אם כבר נרשמו סטים, הוא נשאר "בתהליך" ואפשר להמשיך אותו מהבית.
+function exitWorkout() {
+  const w = currentActive();
+  if (w && !w.sets.length) cancelWorkout();
+  stopRest();
+  navStack.splice(0, navStack.length, '#home');
+  location.replace('#home');
+}
+// דילוג: האימון עובר ליום הפנוי הבא השבוע, ואם אין כזה הוא מסומן "דולג"
+function skipW(w) {
+  const r = E.skipWorkout(state, w);
+  persist();
+  flash.push(r.movedTo ? `⏭ האימון עבר ל${fmtDate(r.movedTo)}` : '⏭ האימון סומן כדולג (אין יום פנוי השבוע)');
+}
 
 // ---------- סיום אימון ----------
 function viewFinish() {
@@ -427,7 +453,7 @@ function viewWorkout(id) {
       const free = E.freeDaysThisWeek(state).filter(d => d !== w.date);
       body += `<button class="btn primary" data-act="start" data-id="${w.id}">▶ התחל עכשיו</button>`;
       if (free.length) body += `<label class="field">העבר ליום אחר<select data-act="move" data-id="${w.id}"><option value="">בחר יום</option>${free.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('')}</select></label>`;
-      body += `<button class="btn ghost" data-act="skipw" data-id="${w.id}">סמן כדולג</button>`;
+      body += `<button class="btn ghost" data-act="skipw" data-id="${w.id}">⏭ דלג על האימון</button>`;
     }
   }
   return back + `<div class="card">${body}</div>`;
@@ -496,7 +522,7 @@ function viewProfile() {
       <label class="btn ghost">⬆️ שחזור מגיבוי<input type="file" accept=".json,application/json" id="importfile" hidden></label>
       <button class="btn ghost danger" data-act="reset">מחיקת כל הנתונים</button>
     </div>
-    <p class="muted small center">מאמן כושר · גרסה 1.3</p>`;
+    <p class="muted small center">מאמן כושר · גרסה 1.4</p>`;
 }
 function sparkline(bw) {
   if (bw.length < 2) return '';
@@ -643,7 +669,12 @@ app.addEventListener('click', async e => {
   const w = t.dataset.id && state.workouts.find(x => x.id === t.dataset.id);
   switch (act) {
     case 'back': goBack(); break;
-    case 'home': stopRest(); go('#home'); break;
+    case 'exit': exitWorkout(); break;
+    case 'cancelw': {
+      const cw = currentActive();
+      if (cw?.sets.length && !confirm(`לבטל את האימון? ${cw.sets.length} הסטים שנרשמו יימחקו.`)) break;
+      cancelWorkout(); flash.push('האימון בוטל וחזר לתוכנית'); render(); break;
+    }
     case 'start': if (state.active) { go('#active'); break; } startWorkout(w); break;
     case 'surprise': {
       const r = E.surpriseSwap(state, w); persist();
@@ -670,7 +701,11 @@ app.addEventListener('click', async e => {
       break;
     }
     case 'regen': if (confirm('ליצור מחדש את כל האימונים שעוד לא בוצעו השבוע?')) { E.regenerateWeek(state); persist(); flash.push('נוצרו אימונים חדשים 🔄'); render(); } break;
-    case 'skipw': w.status = 'skipped'; persist(); goBack(); break;
+    case 'skipw': {
+      skipW(w);
+      if ((location.hash.slice(1) || 'home').startsWith('home')) render(); else goBack();
+      break;
+    }
     case 'delw': if (confirm('למחוק?')) { state.workouts = state.workouts.filter(x => x !== w); persist(); goBack(); } break;
     case 'saveclimb': saveClimb(); break;
     case 'saveprofile': saveProfile(); break;

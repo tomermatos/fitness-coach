@@ -39,6 +39,20 @@ ok(E.surpriseSwap(s, w0) === null, 'הפתעה אחת בלבד');
 const notes = E.rescheduleMissed(s, addDays(sunday, 1));
 ok(w0.date === addDays(sunday, 1) && notes.length === 1, 'אימון מיום ראשון עבר לשני: ' + notes[0]);
 
+// דילוג: עובר ליום הפנוי הבא, ואם אין יום פנוי מסומן כדולג
+{
+  const k = newState(); E.ensureWeek(k, sunday);
+  const [a, b, c] = E.weekWorkouts(k, sunday); // ראשון, שלישי, שישי
+  const r1 = E.skipWorkout(k, a, sunday);
+  ok(r1.movedTo === addDays(sunday, 1) && a.status === 'planned' && a.rescheduledFrom === sunday, 'דילוג מראשון → שני');
+  // ממלאים את כל הימים הפנויים ואז מדלגים בשבת: אין לאן להעביר
+  const r2 = E.skipWorkout(k, c, addDays(sunday, 6));
+  ok(r2.movedTo === null && c.status === 'skipped', 'דילוג בשבת → דולג');
+  const x = E.generateWorkout(k, addDays(sunday, 3), { extra: true }); k.workouts.push(x);
+  ok(E.skipWorkout(k, x, addDays(sunday, 3)).movedTo === null && x.status === 'skipped', 'אימון נוסף פשוט מדולג');
+  ok(E.weekWorkouts(k, sunday).filter(w => w.status === 'planned').length === 2, 'הדילוג לא מוחק אימונים מתוכננים');
+}
+
 // התקדמות
 const t = { sets: 3, reps: 10, weight: 40 };
 const mk = (reps, w, eff) => Array.from({ length: 3 }, () => ({ actual: { reps, weight: w }, effort: eff }));
